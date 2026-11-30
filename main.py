@@ -3,6 +3,7 @@ from starlette.exceptions import HTTPException
 from fastapi import FastAPI, Request, APIRouter, Depends
 from fastapi.responses import HTMLResponse, RedirectResponse
 from routes.expenditures import expenditures
+from routes.employers import employers
 from routes.forecast import forecast
 
 from templates import templates
@@ -13,6 +14,7 @@ from passlib.context import CryptContext
 app = FastAPI()
 root = APIRouter()
 
+root.include_router(employers)
 root.include_router(expenditures)
 root.include_router(forecast)
 app.include_router(root)

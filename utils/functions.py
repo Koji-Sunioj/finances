@@ -28,37 +28,23 @@ cursor = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
 def date_list(start_date, end_date):
     date_diff = end_date - start_date
-    return [(start_date + timedelta(days=n))for n in range(date_diff.days + 1)]
+    return [(start_date + timedelta(days=n)) for n in range(date_diff.days + 1)]
 
-
+# autopep8: off
 def group_by_date_type(type: str, bill_days: list, dates: list):
     same_date, increment_existing, indexes, group = None, None, None, None
 
     match type:
         case "month":
-            indexes = list({date - timedelta(days=date.day - 1)
-                           for date in dates})
-
-            def same_date(bill_day, index): return bill_day["date"] - timedelta(
-                days=bill_day["date"].day - 1) == index
-
-            def increment_existing(
-                bill_group, bill_day): return bill_group["month"] == bill_day["date"].month and bill_group["year"] == bill_day["date"].year
-
-            def group(bill_day): return {
-                "month": bill_day["date"].month, "year": bill_day["date"].year}
+            indexes = list({date - timedelta(days=date.day - 1) for date in dates})
+            same_date = lambda bill_day, index: bill_day["date"] - timedelta(days=bill_day["date"].day - 1) == index
+            increment_existing = lambda bill_group, bill_day: bill_group["month"] == bill_day["date"].month and bill_group["year"] == bill_day["date"].year
+            group = lambda bill_day: {"month":bill_day["date"].month,"year":bill_day["date"].year}
         case "week":
-            indexes = list({(date - timedelta(days=date.weekday()))
-                           for date in dates})
-
-            def same_date(bill_day, index): return bill_day["date"] - timedelta(
-                days=bill_day["date"].weekday()) == index
-
-            def increment_existing(bill_week, bill_day): return bill_week["year"] == (bill_day["date"] - timedelta(
-                days=bill_day["date"].weekday())).year and bill_week["week"] == bill_day["date"].isocalendar()[1]
-
-            def group(bill_day): return {"week": bill_day["date"].isocalendar()[
-                1], "year": bill_day["date"].year}
+            indexes =  list({(date - timedelta(days=date.weekday())) for date in dates})
+            same_date = lambda bill_day, index: bill_day["date"] - timedelta(days=bill_day["date"].weekday()) == index
+            increment_existing = lambda bill_week, bill_day: bill_week["year"] == (bill_day["date"] - timedelta(days=bill_day["date"].weekday())).year and bill_week["week"] == bill_day["date"].isocalendar()[1]
+            group = lambda bill_day: {"week":bill_day["date"].isocalendar()[1],"year":bill_day["date"].year}
 
     bill_groups = []
 
@@ -79,23 +65,26 @@ def group_by_date_type(type: str, bill_days: list, dates: list):
                         bill_group["after_expenditure"] += bill_day["value"]
                         break
                 if append_to_list:
-                    new_group = group(bill_day)
+                    new_group = group(index)
                     new_group["expenses"] = expenses
                     new_group["deposits"] = deposits
                     new_group["after_expenditure"] = bill_day["after_expenditure"]
                     bill_groups.append(new_group)
 
     return bill_groups
+# autopep8: on
 
 
 def week_days():
-    return [{"name": "Monday", "value": 0, "selected": False},
-            {"name": "Tuesday", "value": 1, "selected": False},
-            {"name": "Wednesday", "value": 2, "selected": False},
-            {"name": "Thursday", "value": 3, "selected": False},
-            {"name": "Friday", "value": 4, "selected": False},
-            {"name": "Saturday", "value": 5, "selected": False},
-            {"name": "Sunday", "value": 6, "selected": False}]
+    return [
+        {"name": "Monday", "value": 0, "selected": False},
+        {"name": "Tuesday", "value": 1, "selected": False},
+        {"name": "Wednesday", "value": 2, "selected": False},
+        {"name": "Thursday", "value": 3, "selected": False},
+        {"name": "Friday", "value": 4, "selected": False},
+        {"name": "Saturday", "value": 5, "selected": False},
+        {"name": "Sunday", "value": 6, "selected": False},
+    ]
 
 
 def real_value(expenditure_type: str, value: float):
@@ -136,8 +125,10 @@ def tx(function):
 
 
 def insert_expenditure(payload, user_id, frequency):
-    insert_expenditure = "insert into expenditures (user_id,name,type,value,frequency) values (%s,%s,%s,%s,%s) \
+    insert_expenditure = (
+        "insert into expenditures (user_id,name,type,value,frequency) values (%s,%s,%s,%s,%s) \
         returning expenditure_id, name, type;"
+    )
     execute_args = (
         user_id,
         payload["name"],
@@ -151,8 +142,10 @@ def insert_expenditure(payload, user_id, frequency):
 
 
 def update_expenditure(payload, user_id, expenditure_id):
-    update_expenditure = "update expenditures set modified=%s,name=%s,type=%s,value=%s where user_id=%s and expenditure_id=%s \
+    update_expenditure = (
+        "update expenditures set modified=%s,name=%s,type=%s,value=%s where user_id=%s and expenditure_id=%s \
         returning expenditure_id, name, type;"
+    )
     cursor.execute(
         update_expenditure,
         (
@@ -168,8 +161,10 @@ def update_expenditure(payload, user_id, expenditure_id):
 
 
 def delete_expenditure(user_id, expenditure_id):
-    delete_expenditure = "delete from expenditures where user_id = %s and expenditure_id = %s \
+    delete_expenditure = (
+        "delete from expenditures where user_id = %s and expenditure_id = %s \
         returning expenditure_id, name, type"
+    )
     cursor.execute(delete_expenditure, (user_id, expenditure_id))
     return cursor.fetchone()
 
@@ -196,21 +191,27 @@ def breadcrumbs(url):
 
 def bar_chart_image(bill_days):
     expenditure_names = list({bill["name"] for bill in bill_days})
-    expenditures = [{"name": expenditure, "value": 0}
-                    for expenditure in expenditure_names.copy()]
+    expenditures = [
+        {"name": expenditure, "value": 0} for expenditure in expenditure_names.copy()
+    ]
 
     for expenditure in expenditures:
         for bill in bill_days:
             if bill["name"] == expenditure["name"]:
                 expenditure["value"] += bill["value"]
 
-    expenditures.sort(key=lambda expenditure: expenditure['value'])
+    expenditures.sort(key=lambda expenditure: expenditure["value"])
 
     ax = plt.subplots()[1]
-    ax.barh([expenditure["name"] for expenditure in expenditures], [expenditure["value"]
-                                                                    for expenditure in expenditures], color=["g" if expenditure["value"] > 0 else "r" for expenditure in expenditures])
+    ax.barh(
+        [expenditure["name"] for expenditure in expenditures],
+        [expenditure["value"] for expenditure in expenditures],
+        color=[
+            "g" if expenditure["value"] > 0 else "r" for expenditure in expenditures
+        ],
+    )
     ax.grid()
-    ax.tick_params(axis='x', rotation=20)
+    ax.tick_params(axis="x", rotation=20)
 
     plt.subplots_adjust(hspace=0, bottom=0.2)
     plt.title("expenditures grouped by name")
@@ -218,7 +219,7 @@ def bar_chart_image(bill_days):
     plt.ylabel("amount")
 
     buffer = io.BytesIO()
-    plt.savefig(buffer, format='png')
+    plt.savefig(buffer, format="png")
     plt.close()
 
     return base64.b64encode(buffer.getvalue()).decode("utf-8")
@@ -240,7 +241,7 @@ def balance_line(bill_days, dates, balance):
     ax.plot(dates, [log_day["value"] + balance for log_day in log_days])
     ax.set_xlim(dates[0], dates[-1])
     ax.grid()
-    ax.tick_params(axis='x', rotation=20)
+    ax.tick_params(axis="x", rotation=20)
 
     if len(log_days) >= 10:
         ax.xaxis.set_major_locator(plt.MaxNLocator(8))
@@ -251,7 +252,7 @@ def balance_line(bill_days, dates, balance):
     plt.tight_layout()
 
     buffer = io.BytesIO()
-    plt.savefig(buffer, format='png')
+    plt.savefig(buffer, format="png")
     plt.close()
 
     return base64.b64encode(buffer.getvalue()).decode("utf-8")
@@ -259,37 +260,45 @@ def balance_line(bill_days, dates, balance):
 
 def pie_chart_image(expenditures, title):
     ax = plt.subplots()[1]
-    ax.pie([abs(expenditure["value"]) for expenditure in expenditures],
-           autopct='%1.1f%%', labels=[expenditure["name"] for expenditure in expenditures])
+    ax.pie(
+        [abs(expenditure["value"]) for expenditure in expenditures],
+        autopct="%1.1f%%",
+        labels=[expenditure["name"] for expenditure in expenditures],
+    )
     plt.title("{} %".format(title))
     plt.tight_layout()
 
     buffer = io.BytesIO()
-    plt.savefig(buffer, format='png')
+    plt.savefig(buffer, format="png")
     plt.close()
 
     return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
 
 def pie_chart_groupings(bill_days, expenditure_names):
-    expenditures = [{"name": expense, "value": 0}
-                    for expense in expenditure_names.copy()]
+    expenditures = [
+        {"name": expense, "value": 0} for expense in expenditure_names.copy()
+    ]
 
     for expenditure in expenditures:
         for bill in bill_days:
             if bill["name"] == expenditure["name"]:
                 expenditure["value"] += bill["value"]
 
-    total_expenditures = sum([abs(expenditure["value"])
-                             for expenditure in expenditures])
+    total_expenditures = sum(
+        [abs(expenditure["value"]) for expenditure in expenditures]
+    )
     small_values = []
 
     for expenditure in expenditures:
         if abs(expenditure["value"]) * 100 / total_expenditures < 10:
             small_values.append(expenditure)
 
-    expenditures = [expenditure for expenditure in expenditures.copy() if abs(
-        expenditure["value"]) * 100 / total_expenditures > 10]
+    expenditures = [
+        expenditure
+        for expenditure in expenditures.copy()
+        if abs(expenditure["value"]) * 100 / total_expenditures > 10
+    ]
 
     small_value, small_name = None, None
 
@@ -353,4 +362,4 @@ def week_to_date(week, year):
     if (week_one + timedelta(days=3)).year != year:
         week_one = week_one + timedelta(days=7)
 
-    return week_one + timedelta(days=(week-1)*7)
+    return week_one + timedelta(days=(week - 1) * 7)

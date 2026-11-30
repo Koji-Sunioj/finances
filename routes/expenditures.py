@@ -10,7 +10,7 @@ from utils.functions import (
     update_expenditure,
     delete_expenditure,
     week_days,
-    month_days
+    month_days,
 )
 
 import datetime
@@ -45,8 +45,7 @@ async def get_expenditures(
     invalid_direction = direction not in ["ascending", "descending"]
 
     if invalid_sort or invalid_direction:
-        raise HTTPException(
-            status_code=400, detail="invalid search parameters")
+        raise HTTPException(status_code=400, detail="invalid search parameters")
 
     direction_pointers = {"ascending": "asc", "descending": "desc"}
     sort_by = "order by %s %s" % (sort, direction_pointers[direction])
@@ -95,11 +94,12 @@ async def get_expenditures(
 
 # one-off
 
+
 @expenditures.get("/one-off", response_class=HTMLResponse)
 async def one_off_form(request: Request):
     return templates.TemplateResponse(
         request=request,
-        name="manage-one-off-expenditure.html",
+        name="one-off-expenditure.html",
     )
 
 
@@ -112,7 +112,7 @@ async def get_one_off_item(request: Request, expenditure_id: int):
     one_off = cursor.fetchone()
 
     return templates.TemplateResponse(
-        request=request, name="manage-one-off-expenditure.html", context=one_off
+        request=request, name="one-off-expenditure.html", context=one_off
     )
 
 
@@ -120,8 +120,7 @@ async def get_one_off_item(request: Request, expenditure_id: int):
 @tx
 async def create_one_off(request: Request):
     payload = await request.form()
-    expenditure = insert_expenditure(
-        payload, request.state.user_id, "one-off")
+    expenditure = insert_expenditure(payload, request.state.user_id, "one-off")
 
     insert_one_off = "insert into one_offs (expenditure_id,occur_date) values (%s,%s);"
     execute_args = (expenditure["expenditure_id"], payload["occur_date"])
@@ -145,11 +144,12 @@ async def update_one_off_item(request: Request, expenditure_id: int):
 
     result = update_expenditure(payload, request.state.user_id, expenditure_id)
 
-    update_one_off = "update one_offs set occur_date=%s from expenditures where expenditures.expenditure_id = one_offs.expenditure_id \
+    update_one_off = (
+        "update one_offs set occur_date=%s from expenditures where expenditures.expenditure_id = one_offs.expenditure_id \
             and one_offs.expenditure_id =%s and expenditures.user_id = %s;"
+    )
     cursor.execute(
-        update_one_off, (payload["occur_date"],
-                         expenditure_id, request.state.user_id)
+        update_one_off, (payload["occur_date"], expenditure_id, request.state.user_id)
     )
     message = "expenditure %s: %s with type %s updated" % (
         expenditure_id,
@@ -162,6 +162,7 @@ async def update_one_off_item(request: Request, expenditure_id: int):
         status_code=303,
     )
 
+
 # dailys
 
 
@@ -169,24 +170,24 @@ async def update_one_off_item(request: Request, expenditure_id: int):
 async def get_daily_expenditure(request: Request):
     return templates.TemplateResponse(
         request=request,
-        name="manage-daily-expenditure.html",
+        name="daily-expenditure.html",
     )
 
 
 @expenditures.get("/daily/{expenditure_id}", response_class=HTMLResponse)
 @tx
 async def daily_item(request: Request, expenditure_id: str):
-    select_daily = "select expenditures.expenditure_id,modified,name,type,value,start_date,end_date from expenditures \
+    select_daily = (
+        "select expenditures.expenditure_id,modified,name,type,value,start_date,end_date from expenditures \
             join dailys on dailys.expenditure_id = expenditures.expenditure_id where frequency = 'daily' and user_id = %s \
             and expenditures.expenditure_id = %s;"
+    )
 
     cursor.execute(select_daily, (request.state.user_id, expenditure_id))
     daily = cursor.fetchone()
 
     return templates.TemplateResponse(
-        request=request,
-        name="manage-daily-expenditure.html",
-        context=daily
+        request=request, name="daily-expenditure.html", context=daily
     )
 
 
@@ -195,14 +196,14 @@ async def daily_item(request: Request, expenditure_id: str):
 async def create_daily_expenditure(request: Request):
     payload = await request.form()
 
-    expenditure = insert_expenditure(
-        payload, request.state.user_id, "daily")
+    expenditure = insert_expenditure(payload, request.state.user_id, "daily")
 
     end_date = payload["end_date"] if len(payload["end_date"]) > 0 else None
 
-    insert_daily = "insert into dailys (expenditure_id,start_date,end_date) values (%s,%s,%s);"
-    execute_args = (expenditure["expenditure_id"],
-                    payload["start_date"], end_date)
+    insert_daily = (
+        "insert into dailys (expenditure_id,start_date,end_date) values (%s,%s,%s);"
+    )
+    execute_args = (expenditure["expenditure_id"], payload["start_date"], end_date)
     cursor.execute(insert_daily, execute_args)
 
     message = "expenditure %s: %s with type %s created" % (
@@ -231,8 +232,10 @@ async def update_daily_item(request: Request, expenditure_id: str):
 
     end_date = payload["end_date"] if len(payload["end_date"]) == 10 else None
 
-    cursor.execute(update_daily, (payload["start_date"],
-                   end_date, request.state.user_id, expenditure_id))
+    cursor.execute(
+        update_daily,
+        (payload["start_date"], end_date, request.state.user_id, expenditure_id),
+    )
 
     message = "expenditure %s: %s with type %s updated" % (
         expenditure_id,
@@ -247,12 +250,13 @@ async def update_daily_item(request: Request, expenditure_id: str):
 
 # weekly
 
+
 @expenditures.get("/weekly", response_class=HTMLResponse)
 async def get_weekly_expenditure(request: Request):
     return templates.TemplateResponse(
         request=request,
         context={"week_days": week_days()},
-        name="manage-weekly-expenditure.html",
+        name="weekly-expenditure.html",
     )
 
 
@@ -279,9 +283,7 @@ async def weekly_item(request: Request, expenditure_id: str):
     weekly["week_days"] = form_week_days
 
     return templates.TemplateResponse(
-        request=request,
-        name="manage-weekly-expenditure.html",
-        context=weekly
+        request=request, name="weekly-expenditure.html", context=weekly
     )
 
 
@@ -296,30 +298,34 @@ async def create_weekly_expenditure(request: Request):
     begin_of_year = datetime.date(year, 1, 1)
 
     week_one = begin_of_year - timedelta(days=begin_of_year.weekday())
-    target_week = week_one + timedelta(days=(week-1)*7)
+    target_week = week_one + timedelta(days=(week - 1) * 7)
     invalid_params = [year < datetime.date.today().year, year > 2030]
 
     if (target_week + timedelta(days=3)).year != year or any(invalid_params):
         raise HTTPException(
-            status_code=400, detail="week %s with year %s is not a valid combination" % (week, year))
+            status_code=400,
+            detail="week %s with year %s is not a valid combination" % (week, year),
+        )
 
     cycles = payload["cycles"] if len(payload["cycles"]) > 0 else None
 
-    expenditure = insert_expenditure(
-        payload, request.state.user_id, "weekly")
+    expenditure = insert_expenditure(payload, request.state.user_id, "weekly")
 
     insert_weekly = "insert into weeklys (expenditure_id,start_week,start_year,cycles) \
         values (%s,%s,%s,%s) returning weekly_id;"
-    execute_args = (expenditure["expenditure_id"],
-                    payload["start_week"], payload["start_year"], cycles)
+    execute_args = (
+        expenditure["expenditure_id"],
+        payload["start_week"],
+        payload["start_year"],
+        cycles,
+    )
     cursor.execute(insert_weekly, execute_args)
 
     weekly_id = cursor.fetchone()["weekly_id"]
     form_days = payload.getlist("weekly_days")
 
     insert_weekly_days = "insert into weekly_days (weekly_id,week_day) values"
-    insert_days = ",".join(["(%s,%s)" % (weekly_id, day)
-                           for day in form_days])
+    insert_days = ",".join(["(%s,%s)" % (weekly_id, day) for day in form_days])
     insert_command = "%s %s;" % (insert_weekly_days, insert_days)
     cursor.execute(insert_command)
 
@@ -346,25 +352,29 @@ async def update_weekly_item(request: Request, expenditure_id: str):
     begin_of_year = datetime.date(year, 1, 1)
 
     week_one = begin_of_year - timedelta(days=begin_of_year.weekday())
-    target_week = week_one + timedelta(days=(week-1)*7)
+    target_week = week_one + timedelta(days=(week - 1) * 7)
     invalid_params = [year < datetime.date.today().year, year > 2030]
 
     if (target_week + timedelta(days=3)).year != year or any(invalid_params):
         raise HTTPException(
-            status_code=400, detail="week %s with year %s is not a valid combination" % (week, year))
+            status_code=400,
+            detail="week %s with year %s is not a valid combination" % (week, year),
+        )
 
     cycles = payload["cycles"] if len(payload["cycles"]) > 0 else None
 
-    expenditure = update_expenditure(
-        payload, request.state.user_id, expenditure_id)
+    expenditure = update_expenditure(payload, request.state.user_id, expenditure_id)
 
-    update_weekly = "update weeklys set start_week = %s, start_year = %s, cycles = %s from expenditures \
+    update_weekly = (
+        "update weeklys set start_week = %s, start_year = %s, cycles = %s from expenditures \
         where expenditures.expenditure_id = weeklys.expenditure_id \
         and expenditures.user_id = %s \
         and expenditures.expenditure_id = %s returning weekly_id;"
+    )
 
-    cursor.execute(update_weekly, (week,
-                   year, cycles, request.state.user_id, expenditure_id))
+    cursor.execute(
+        update_weekly, (week, year, cycles, request.state.user_id, expenditure_id)
+    )
     weekly_id = cursor.fetchone()["weekly_id"]
 
     delete_weekdays = "delete from weekly_days where weekly_id = %s;"
@@ -373,8 +383,7 @@ async def update_weekly_item(request: Request, expenditure_id: str):
     form_days = payload.getlist("weekly_days")
 
     insert_weekly_days = "insert into weekly_days (weekly_id,week_day) values"
-    insert_days = ",".join(["(%s,%s)" % (weekly_id, day)
-                           for day in form_days])
+    insert_days = ",".join(["(%s,%s)" % (weekly_id, day) for day in form_days])
     insert_command = "%s %s;" % (insert_weekly_days, insert_days)
     cursor.execute(insert_command)
 
@@ -392,12 +401,13 @@ async def update_weekly_item(request: Request, expenditure_id: str):
 
 # monthly
 
+
 @expenditures.get("/monthly", response_class=HTMLResponse)
 async def get_monthly_expenditure(request: Request):
     return templates.TemplateResponse(
         request=request,
         context={"month_days": month_days()},
-        name="manage-monthly-expenditure.html",
+        name="monthly-expenditure.html",
     )
 
 
@@ -424,9 +434,7 @@ async def monthly_item(request: Request, expenditure_id: str):
     monthly["month_days"] = form_month_days
 
     return templates.TemplateResponse(
-        request=request,
-        name="manage-monthly-expenditure.html",
-        context=monthly
+        request=request, name="monthly-expenditure.html", context=monthly
     )
 
 
@@ -438,29 +446,32 @@ async def created_monthly_expenditure(request: Request):
     month = int(payload["start_month"])
     year = int(payload["start_year"])
 
-    invalid_params = [month < 1, month > 12, year <
-                      datetime.date.today().year, year > 2030]
+    invalid_params = [
+        month < 1,
+        month > 12,
+        year < datetime.date.today().year,
+        year > 2030,
+    ]
 
     if any(invalid_params):
         raise HTTPException(
-            status_code=400, detail="week %s with year %s is not a valid combination" % (month, year))
+            status_code=400,
+            detail="week %s with year %s is not a valid combination" % (month, year),
+        )
 
     cycles = payload["cycles"] if len(payload["cycles"]) > 0 else None
 
-    expenditure = insert_expenditure(
-        payload, request.state.user_id, "monthly")
+    expenditure = insert_expenditure(payload, request.state.user_id, "monthly")
 
     insert_monthly = "insert into monthlys (expenditure_id,start_month,start_year,cycles) values (%s,%s,%s,%s) returning monthly_id;"
-    execute_args = (expenditure["expenditure_id"],
-                    month, year, cycles)
+    execute_args = (expenditure["expenditure_id"], month, year, cycles)
     cursor.execute(insert_monthly, execute_args)
 
     monthly_id = cursor.fetchone()["monthly_id"]
     monthly_days = payload.getlist("monthly_days")
 
     insert_monthly_days = "insert into monthly_days (monthly_id,month_day) values"
-    insert_days = ",".join(["(%s,%s)" % (monthly_id, day)
-                           for day in monthly_days])
+    insert_days = ",".join(["(%s,%s)" % (monthly_id, day) for day in monthly_days])
     insert_command = "%s %s;" % (insert_monthly_days, insert_days)
     cursor.execute(insert_command)
 
@@ -484,25 +495,33 @@ async def update_monthly_item(request: Request, expenditure_id: str):
     month = int(payload["start_month"])
     year = int(payload["start_year"])
 
-    invalid_params = [month < 1, month > 12, year <
-                      datetime.date.today().year, year > 2030]
+    invalid_params = [
+        month < 1,
+        month > 12,
+        year < datetime.date.today().year,
+        year > 2030,
+    ]
 
     if any(invalid_params):
         raise HTTPException(
-            status_code=400, detail="week %s with year %s is not a valid combination" % (month, year))
+            status_code=400,
+            detail="week %s with year %s is not a valid combination" % (month, year),
+        )
 
     cycles = payload["cycles"] if len(payload["cycles"]) > 0 else None
 
-    expenditure = update_expenditure(
-        payload, request.state.user_id, expenditure_id)
+    expenditure = update_expenditure(payload, request.state.user_id, expenditure_id)
 
-    update_weekly = "update monthlys set start_month = %s, start_year = %s, cycles = %s from expenditures \
+    update_weekly = (
+        "update monthlys set start_month = %s, start_year = %s, cycles = %s from expenditures \
         where expenditures.expenditure_id = monthlys.expenditure_id \
         and expenditures.user_id = %s \
         and expenditures.expenditure_id = %s returning monthly_id;"
+    )
 
-    cursor.execute(update_weekly, (month,
-                   year, cycles, request.state.user_id, expenditure_id))
+    cursor.execute(
+        update_weekly, (month, year, cycles, request.state.user_id, expenditure_id)
+    )
     monthly_id = cursor.fetchone()["monthly_id"]
 
     delete_monthdays = "delete from monthly_days where monthly_id = %s;"
@@ -511,8 +530,7 @@ async def update_monthly_item(request: Request, expenditure_id: str):
     form_days = payload.getlist("monthly_days")
 
     insert_weekly_days = "insert into monthly_days (monthly_id,month_day) values"
-    insert_days = ",".join(["(%s,%s)" % (monthly_id, day)
-                           for day in form_days])
+    insert_days = ",".join(["(%s,%s)" % (monthly_id, day) for day in form_days])
     insert_command = "%s %s;" % (insert_weekly_days, insert_days)
     cursor.execute(insert_command)
 
@@ -526,6 +544,7 @@ async def update_monthly_item(request: Request, expenditure_id: str):
         "/home/expenditures?sort=starting&direction=ascending&message=%s" % message,
         status_code=303,
     )
+
 
 # delete from forms
 
