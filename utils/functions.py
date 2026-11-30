@@ -126,13 +126,12 @@ def tx(function):
 
 def insert_expenditure(payload, user_id, frequency):
     insert_expenditure = (
-        "insert into expenditures (user_id,name,type,value,frequency) values (%s,%s,%s,%s,%s) \
-        returning expenditure_id, name, type;"
+        "insert into expenditures (user_id,name,value,frequency) values (%s,%s,%s,%s) \
+        returning expenditure_id, name;"
     )
     execute_args = (
         user_id,
         payload["name"],
-        payload["type"],
         payload["value"],
         frequency,
     )
@@ -143,15 +142,14 @@ def insert_expenditure(payload, user_id, frequency):
 
 def update_expenditure(payload, user_id, expenditure_id):
     update_expenditure = (
-        "update expenditures set modified=%s,name=%s,type=%s,value=%s where user_id=%s and expenditure_id=%s \
-        returning expenditure_id, name, type;"
+        "update expenditures set modified=%s,name=%s,value=%s where user_id=%s and expenditure_id=%s \
+        returning expenditure_id, name;"
     )
     cursor.execute(
         update_expenditure,
         (
             datetime.now(),
             payload["name"],
-            payload["type"],
             payload["value"],
             user_id,
             expenditure_id,
@@ -163,7 +161,7 @@ def update_expenditure(payload, user_id, expenditure_id):
 def delete_expenditure(user_id, expenditure_id):
     delete_expenditure = (
         "delete from expenditures where user_id = %s and expenditure_id = %s \
-        returning expenditure_id, name, type"
+        returning expenditure_id, name"
     )
     cursor.execute(delete_expenditure, (user_id, expenditure_id))
     return cursor.fetchone()
@@ -217,6 +215,7 @@ def bar_chart_image(bill_days):
     plt.title("expenditures grouped by name")
     plt.xlabel("name")
     plt.ylabel("amount")
+    plt.tight_layout()
 
     buffer = io.BytesIO()
     plt.savefig(buffer, format="png")
@@ -234,8 +233,6 @@ def balance_line(bill_days, dates, balance):
                 log_day["value"] += bill_day["value"]
         if n > 0:
             log_day["value"] += log_days[n - 1]["value"]
-
-    pprint(log_days)
 
     ax = plt.subplots()[1]
     ax.plot(dates, [log_day["value"] + balance for log_day in log_days])
@@ -332,7 +329,7 @@ def decode_token(request: Request):
             r"\/home\/expenditures\/(?=daily|one\-off)|forecast", uri)
 
         if has_form:
-            request.state.max_date = date.today().isoformat()
+            request.state.min_date = date.today().isoformat()
 
     except:
         raise HTTPException(status_code=403)

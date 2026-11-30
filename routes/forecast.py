@@ -35,24 +35,20 @@ async def get_forecast(request: Request, start_date: str = None, end_date: str =
         end_bill = datetime.strptime(end_date, "%Y-%m-%d").date()
         bill_days = []
 
-        select_one_offs = "select expenditures.expenditure_id,name,type,value::float,frequency,occur_date from one_offs \
+        select_one_offs = "select expenditures.expenditure_id,name,value::float,frequency,occur_date from one_offs \
             join expenditures on one_offs.expenditure_id = expenditures.expenditure_id where user_id = %s;"
         cursor.execute(select_one_offs, (request.state.user_id,))
         one_offs = cursor.fetchall()
 
         for one_off in one_offs:
             if start_bill <= one_off["occur_date"] <= end_bill:
-                value = one_off["value"] if one_off["type"] == "deposit" else (
-                    - one_off["value"])
-
-                bill_days.append({"type": one_off["type"],
+                bill_days.append({"type": "one-off",
                                   "expenditure_id": one_off["expenditure_id"],
-                                  "value": value,
+                                  "value": one_off["value"],
                                   "name": one_off["name"],
-                                  "date": one_off["occur_date"],
-                                  "type": "one-off"})
+                                  "date": one_off["occur_date"]})
 
-        select_dailys = "select expenditures.expenditure_id,name,type,value::float,frequency,start_date,end_date from dailys \
+        select_dailys = "select expenditures.expenditure_id,name,value::float,frequency,start_date,end_date from dailys \
             join expenditures on expenditures.expenditure_id = dailys.expenditure_id where user_id = %s;"
         cursor.execute(select_dailys, (request.state.user_id,))
         dailys = cursor.fetchall()
@@ -60,7 +56,6 @@ async def get_forecast(request: Request, start_date: str = None, end_date: str =
         for daily in dailys:
             use_end_date = daily["end_date"] != None and daily["end_date"] <= end_bill
             target_end = daily["end_date"] if use_end_date else end_bill
-            value = real_value(daily["type"], daily["value"])
 
             n_days = int((target_end - daily["start_date"]).days) + 1
             for n in range(n_days):
@@ -69,12 +64,11 @@ async def get_forecast(request: Request, start_date: str = None, end_date: str =
                 if start_bill <= bill_day <= target_end:
                     bill_days.append({"type": "daily",
                                       "expenditure_id": daily["expenditure_id"],
-                                      "value": value,
+                                      "value": daily["value"],
                                       "name": daily["name"],
-                                      "date": bill_day,
-                                      })
+                                      "date": bill_day})
 
-        select_weeklys = "select expenditures.expenditure_id,value::float,name,type,start_week,start_year,cycles, \
+        select_weeklys = "select expenditures.expenditure_id,value::float,name,start_week,start_year,cycles, \
             json_agg(week_day) as days from expenditures \
             join weeklys on weeklys.expenditure_id = expenditures.expenditure_id \
             join weekly_days on weekly_days.weekly_id = weeklys.weekly_id \
@@ -86,7 +80,6 @@ async def get_forecast(request: Request, start_date: str = None, end_date: str =
             n_weeks = None
             week_one = week_to_date(
                 int(weekly["start_week"]), int(weekly["start_year"]))
-            value = real_value(weekly["type"], weekly["value"])
 
             if weekly["cycles"] != None:
                 n_weeks = weekly["cycles"]
@@ -101,11 +94,11 @@ async def get_forecast(request: Request, start_date: str = None, end_date: str =
                     if start_bill <= bill_date <= end_bill:
                         bill_days.append({"type": "weekly",
                                           "expenditure_id": weekly["expenditure_id"],
-                                          "value": value,
+                                          "value": weekly["value"],
                                           "name": weekly["name"],
                                           "date": bill_date})
 
-        select_monthlys = "select expenditures.expenditure_id,value::float,name,type,start_month,start_year,cycles,json_agg(month_day) days from monthlys \
+        select_monthlys = "select expenditures.expenditure_id,value::float,name,start_month,start_year,cycles,json_agg(month_day) days from monthlys \
             join expenditures on expenditures.expenditure_id = monthlys.expenditure_id \
             join monthly_days on monthly_days.monthly_id = monthlys.monthly_id where user_id = %s \
             group by expenditures.expenditure_id,monthlys.monthly_id;"
@@ -116,7 +109,6 @@ async def get_forecast(request: Request, start_date: str = None, end_date: str =
             month_one = date(monthly["start_year"], monthly["start_month"], 1)
             months = [date for date in date_list(
                 month_one, end_bill) if date.day == 1][:monthly["cycles"]]
-            value = real_value(monthly["type"], monthly["value"])
             for month in months:
                 for day in monthly["days"]:
                     bill_day = date(month.year, month.month, 1)
@@ -125,7 +117,7 @@ async def get_forecast(request: Request, start_date: str = None, end_date: str =
                     if start_bill <= bill_day <= end_bill and bill_day.month == month.month:
                         bill_days.append({"type": "monthly",
                                           "expenditure_id": monthly["expenditure_id"],
-                                          "value": value,
+                                          "value": monthly["value"],
                                           "name": monthly["name"],
                                           "date": bill_day})
 

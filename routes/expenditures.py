@@ -37,7 +37,6 @@ async def get_expenditures(
         "frequency",
         "starting",
         "ending",
-        "type",
         "value",
         "interval",
         "days",
@@ -51,7 +50,7 @@ async def get_expenditures(
     sort_by = "order by %s %s" % (sort, direction_pointers[direction])
 
     select_expenditures = f"select expenditures.expenditure_id,expenditures.name, \
-        expenditures.type, expenditures.value, expenditures.frequency, substring(modified::varchar,0,11) as modified, \
+        expenditures.value, expenditures.frequency, substring(modified::varchar,0,11) as modified, \
         coalesce(  \
             one_offs.occur_date,  \
             dailys.start_date,  \
@@ -104,8 +103,9 @@ async def one_off_form(request: Request):
 
 
 @expenditures.get("/one-off/{expenditure_id}", response_class=HTMLResponse)
+@tx
 async def get_one_off_item(request: Request, expenditure_id: int):
-    select_one_off = "select expenditures.expenditure_id,occur_date::varchar,modified::varchar,name,type,\
+    select_one_off = "select expenditures.expenditure_id,occur_date::varchar,modified::varchar,name,\
         value from one_offs join expenditures on expenditures.expenditure_id = one_offs.expenditure_id \
         where frequency = 'one-off'and user_id = %s and expenditures.expenditure_id = %s;"
     cursor.execute(select_one_off, (request.state.user_id, expenditure_id))
@@ -126,10 +126,9 @@ async def create_one_off(request: Request):
     execute_args = (expenditure["expenditure_id"], payload["occur_date"])
     cursor.execute(insert_one_off, execute_args)
 
-    message = "expenditure %s: %s with type %s created" % (
+    message = "expenditure %s: %s created" % (
         expenditure["expenditure_id"],
-        expenditure["name"],
-        expenditure["type"],
+        expenditure["name"]
     )
 
     return RedirectResponse(
@@ -139,9 +138,9 @@ async def create_one_off(request: Request):
 
 
 @expenditures.post("/one-off/{expenditure_id}", response_class=HTMLResponse)
+@tx
 async def update_one_off_item(request: Request, expenditure_id: int):
     payload = await request.form()
-
     result = update_expenditure(payload, request.state.user_id, expenditure_id)
 
     update_one_off = (
@@ -151,10 +150,9 @@ async def update_one_off_item(request: Request, expenditure_id: int):
     cursor.execute(
         update_one_off, (payload["occur_date"], expenditure_id, request.state.user_id)
     )
-    message = "expenditure %s: %s with type %s updated" % (
+    message = "expenditure %s: %s updated" % (
         expenditure_id,
         result["name"],
-        result["type"],
     )
 
     return RedirectResponse(
@@ -178,7 +176,7 @@ async def get_daily_expenditure(request: Request):
 @tx
 async def daily_item(request: Request, expenditure_id: str):
     select_daily = (
-        "select expenditures.expenditure_id,modified,name,type,value,start_date,end_date from expenditures \
+        "select expenditures.expenditure_id,modified,name,value,start_date,end_date from expenditures \
             join dailys on dailys.expenditure_id = expenditures.expenditure_id where frequency = 'daily' and user_id = %s \
             and expenditures.expenditure_id = %s;"
     )
@@ -206,10 +204,9 @@ async def create_daily_expenditure(request: Request):
     execute_args = (expenditure["expenditure_id"], payload["start_date"], end_date)
     cursor.execute(insert_daily, execute_args)
 
-    message = "expenditure %s: %s with type %s created" % (
+    message = "expenditure %s: %s created" % (
         expenditure["expenditure_id"],
         expenditure["name"],
-        expenditure["type"],
     )
 
     return RedirectResponse(
@@ -237,10 +234,9 @@ async def update_daily_item(request: Request, expenditure_id: str):
         (payload["start_date"], end_date, request.state.user_id, expenditure_id),
     )
 
-    message = "expenditure %s: %s with type %s updated" % (
+    message = "expenditure %s: %s updated" % (
         expenditure_id,
-        result["name"],
-        result["type"],
+        result["name"]
     )
     return RedirectResponse(
         "/home/expenditures?sort=starting&direction=ascending&message=%s" % message,
@@ -263,7 +259,7 @@ async def get_weekly_expenditure(request: Request):
 @expenditures.get("/weekly/{expenditure_id}", response_class=HTMLResponse)
 @tx
 async def weekly_item(request: Request, expenditure_id: str):
-    select_weekly = "select expenditures.expenditure_id,modified,name,type,value, \
+    select_weekly = "select expenditures.expenditure_id,modified,name,value, \
         start_week,start_year,cycles,json_agg(week_day) as days from expenditures \
         join weeklys on weeklys.expenditure_id = expenditures.expenditure_id \
         join weekly_days on weekly_days.weekly_id = weeklys.weekly_id  \
@@ -329,10 +325,9 @@ async def create_weekly_expenditure(request: Request):
     insert_command = "%s %s;" % (insert_weekly_days, insert_days)
     cursor.execute(insert_command)
 
-    message = "expenditure %s: %s with type %s created" % (
+    message = "expenditure %s: %s created" % (
         expenditure["expenditure_id"],
         expenditure["name"],
-        expenditure["type"],
     )
 
     return RedirectResponse(
@@ -387,10 +382,9 @@ async def update_weekly_item(request: Request, expenditure_id: str):
     insert_command = "%s %s;" % (insert_weekly_days, insert_days)
     cursor.execute(insert_command)
 
-    message = "expenditure %s: %s with type %s created" % (
+    message = "expenditure %s: %s updated" % (
         expenditure["expenditure_id"],
         expenditure["name"],
-        expenditure["type"],
     )
 
     return RedirectResponse(
@@ -414,7 +408,7 @@ async def get_monthly_expenditure(request: Request):
 @expenditures.get("/monthly/{expenditure_id}", response_class=HTMLResponse)
 @tx
 async def monthly_item(request: Request, expenditure_id: str):
-    select_monthly = "select expenditures.expenditure_id,modified,name,type,value,\
+    select_monthly = "select expenditures.expenditure_id,modified,name,value,\
         frequency,start_month,start_year,cycles,json_agg(month_day) as days from expenditures \
         join monthlys on monthlys.expenditure_id = expenditures.expenditure_id \
         join monthly_days on monthly_days.monthly_id = monthlys.monthly_id \
@@ -475,10 +469,9 @@ async def created_monthly_expenditure(request: Request):
     insert_command = "%s %s;" % (insert_monthly_days, insert_days)
     cursor.execute(insert_command)
 
-    message = "expenditure %s: %s with type %s created" % (
+    message = "expenditure %s: %s created" % (
         expenditure["expenditure_id"],
         expenditure["name"],
-        expenditure["type"],
     )
 
     return RedirectResponse(
@@ -534,10 +527,9 @@ async def update_monthly_item(request: Request, expenditure_id: str):
     insert_command = "%s %s;" % (insert_weekly_days, insert_days)
     cursor.execute(insert_command)
 
-    message = "expenditure %s: %s with type %s created" % (
+    message = "expenditure %s: %s updated" % (
         expenditure["expenditure_id"],
         expenditure["name"],
-        expenditure["type"],
     )
 
     return RedirectResponse(
@@ -550,12 +542,12 @@ async def update_monthly_item(request: Request, expenditure_id: str):
 
 
 @expenditures.post("/{expenditure_id}/delete", response_class=HTMLResponse)
+@tx
 async def delete_one_off_item(request: Request, expenditure_id: int):
     expenditure = delete_expenditure(request.state.user_id, expenditure_id)
-    message = "expenditure %s: %s with type %s deleted" % (
+    message = "expenditure %s: %s deleted" % (
         expenditure_id,
         expenditure["name"],
-        expenditure["type"],
     )
     return RedirectResponse(
         "/home/expenditures?sort=starting&direction=ascending&message=%s" % message,

@@ -1,4 +1,6 @@
-{% extends 'base.html' %} {% block content %}
+{% extends 'base.html' %} 
+{% block content %}
+{% import 'macros.html' as macros %}
 <h1>Expenditures</h1>
 {% if message %}
 <div class="row">
@@ -12,7 +14,7 @@
 {% if expenditures %} 
 {% set navigation = {'ascending':'descending','descending':'ascending'} %} 
 {% set nextquery = "/home/expenditures/?sort=%s&direction=" % (sort,) + navigation[direction] %}
-{% set headers =['modified','name','frequency','starting','ending','type','value','days'] %} 
+{% set headers =['modified','name','frequency','starting','ending','value','days'] %} 
 {% set direction_icon = {'ascending':'\U0001F446','descending':'\U0001F447'} %}
 <div class="row">
   <table class="table">
@@ -55,8 +57,7 @@
             {{ expenditure.ending }}
           {% endif %}
         </td>
-        <td>{{ expenditure.type }}</td>
-        <td>{{ expenditure.value }}</td>
+        {{ macros.colored_td(expenditure.value) }}
         <td>
           {% if expenditure.days %}
             {{ expenditure.days }}
