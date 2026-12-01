@@ -26,6 +26,57 @@ conn = psycopg2.connect(
 cursor = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
 
+async def validate_dates(request: Request):
+    payload = await request.form()
+    uri_pattern = re.search(
+        r"(?<=http:\/\/localhost:8000).+[daily|weekly|monthly]", str(request.url))
+
+    match uri_pattern.group():
+        case "/home/expenditures/daily":
+            has_end = len(payload["end_date"]) > 0
+            if has_end and datetime.strptime(payload["start_date"], "%Y-%m-%d").date() >= datetime.strptime(payload["end_date"], "%Y-%m-%d").date():
+                raise HTTPException(
+                    status_code=400,
+                    detail="end date %s must be greater than start date %s" % (
+                        payload["end_date"], payload["start_date"])
+                )
+
+        case "/home/expenditures/weekly":
+            week = int(payload["start_week"])
+            year = int(payload["start_year"])
+
+            begin_of_year = date(year, 1, 1)
+
+            week_one = begin_of_year - timedelta(days=begin_of_year.weekday())
+            target_week = week_one + timedelta(days=(week - 1) * 7)
+            invalid_params = [year < date.today().year, year > 2030]
+
+            if (target_week + timedelta(days=3)).year != year or any(invalid_params):
+                raise HTTPException(
+                    status_code=400,
+                    detail="week %s with year %s is not a valid combination" % (
+                        week, year),
+                )
+
+        case "/home/expenditures/monthly":
+            month = int(payload["start_month"])
+            year = int(payload["start_year"])
+
+            invalid_params = [
+                month < 1,
+                month > 12,
+                year < date.today().year,
+                year > 2030,
+            ]
+
+            if any(invalid_params):
+                raise HTTPException(
+                    status_code=400,
+                    detail="week %s with year %s is not a valid combination" % (
+                        month, year),
+                )
+
+
 def date_list(start_date, end_date):
     date_diff = end_date - start_date
     return [(start_date + timedelta(days=n)) for n in range(date_diff.days + 1)]
@@ -85,10 +136,6 @@ def week_days():
         {"name": "Saturday", "value": 5, "selected": False},
         {"name": "Sunday", "value": 6, "selected": False},
     ]
-
-
-def real_value(expenditure_type: str, value: float):
-    return -value if expenditure_type == "expense" else value
 
 
 def month_days():
@@ -174,7 +221,8 @@ def breadcrumbs(url):
             for crumb in uri.split("/") if len(crumb) > 0]
 
     breadcrumbs = []
-    with_query = {"expenditures": "?sort=starting&direction=ascending"}
+    with_query = {"expenditures": "?sort=starting&direction=ascending",
+                  "employments": "?sort=name&direction=ascending"}
 
     for breadcrumb in uris:
         full_url = uri[0: uri.index(breadcrumb) + len(breadcrumb)]
@@ -321,16 +369,6 @@ def decode_token(request: Request):
         request.state.sub = jwt_payload["sub"]
         request.state.breadcrumbs = breadcrumbs(str(request.url))
         request.state.user_id = jwt_payload["user_id"]
-
-        uri_pattern = re.search(
-            r"(?<=http:\/\/localhost:8000).+", str(request.url))
-        uri = uri_pattern.group(0)
-        has_form = re.search(
-            r"\/home\/expenditures\/(?=daily|one\-off)|forecast", uri)
-
-        if has_form:
-            request.state.min_date = date.today().isoformat()
-
     except:
         raise HTTPException(status_code=403)
 

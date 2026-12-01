@@ -1,11 +1,11 @@
 from fastapi import Request, Depends, APIRouter
+from starlette.exceptions import HTTPException
 from templates import templates
 from utils.functions import (
     decode_token,
     tx,
     cursor,
     date_list,
-    real_value,
     week_to_date,
     bar_chart_image,
     pie_chart_image,
@@ -33,6 +33,14 @@ async def get_forecast(request: Request, start_date: str = None, end_date: str =
     if all([start_date, end_date, balance]):
         start_bill = datetime.strptime(start_date, "%Y-%m-%d").date()
         end_bill = datetime.strptime(end_date, "%Y-%m-%d").date()
+
+        if start_bill >= end_bill:
+            raise HTTPException(
+                    status_code=400,
+                    detail="end date %s must be greater than start date %s" % (
+                        end_date, start_date)
+                )
+            
         bill_days = []
 
         select_one_offs = "select expenditures.expenditure_id,name,value::float,frequency,occur_date from one_offs \

@@ -42,7 +42,6 @@
           required
         />
       </div>
-      {% if expenditure_id %}
       <div class="form-group">
         <label for="start_date">start date</label>
         <input
@@ -51,7 +50,6 @@
           class="form-control"
           name="start_date"
           value="{{ start_date }}"
-          min="{{ start_date }}"
           required
         />
       </div>
@@ -63,31 +61,8 @@
           class="form-control"
           name="end_date"
           value="{{ end_date }}"
-          min="{{ end_date }}"
         />
       </div>
-      {% else %}
-      <div class="form-group">
-        <label for="start_date">start date</label>
-        <input
-          type="date"
-          id="start_date"
-          class="form-control"
-          name="start_date"
-          min="{{ request.state.min_date }}"
-          required
-        />
-      </div>
-      <div class="form-group">
-        <label for="end_date">end date (leave empty for no end)</label>
-        <input
-          type="date"
-          id="end_date"
-          class="form-control"
-          name="end_date"
-          min="{{ request.state.min_date }}"
-        />
-      {% endif %}
       <button type="submit" class="btn btn-primary">Submit</button>
   </form>
   {% if expenditure_id %}

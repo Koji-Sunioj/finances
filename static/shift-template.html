@@ -1,0 +1,72 @@
+{% extends 'base.html' %} 
+{% block content %}
+{% if shift_template_id %}
+  <h1 style="text-align: center">
+    Edit Shift Template {{ shift_template_id }}
+  </h1>
+{% else %}
+  <h1 style="text-align: center">Submit Shift Template</h1>
+{% endif %} 
+<hr />
+<div class="row">
+  <div class="col-md-4 offset-md-4 border rounded-1">
+    <form 
+      action="/home/employments/shift-template/{{ shift_template_id }}" 
+      method="POST"
+    >
+      <div class="form-group">
+        <label for="name">name:</label>
+        <input
+          type="text"
+          id="name"
+          class="form-control"
+          name="name"
+          placeholder="graveyard, morning....."
+          value="{{ name }}"
+          required
+        />
+      </div>
+      <div class="form-group">
+        <label for="start_time">start time:</label>
+        <input
+          type="time"
+          id="start_time"
+          name="start_time"
+          class="form-control"
+          required />
+      </div>
+      <div class="form-group">
+        <label for="end_time">end time (if less than start time, shift is plus one day):</label>
+        <input
+          type="time"
+          id="end_time"
+          name="end_time"
+          class="form-control"
+          required />
+      </div>
+      <div class="form-group">
+        <label for="contracts">contract</label>
+        <select
+          class="form-control"
+          id="contracts"
+          name="contracts"
+          required
+        >
+          {% for contract in contracts %}
+            <option value="{{ contract.contract_id }}">{{ contract.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary">Submit</button>
+    </form>
+    {% if shift_template_id %}
+    <form
+      action="/home/employments/shift-template/{{ shift_template_id }}/delete"
+      method="POST"
+    >
+      <button type="submit" class="btn btn-danger">Delete</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

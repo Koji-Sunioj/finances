@@ -1,17 +1,17 @@
 {% extends 'base.html' %} 
 {% block content %}
-{% if employer_id %}
+{% if contract_id %}
   <h1 style="text-align: center">
-    Edit Employer {{ employer_id }}
+    Edit Contract {{ contract_id }}
   </h1>
 {% else %}
-  <h1 style="text-align: center">Submit Employer</h1>
+  <h1 style="text-align: center">Submit Contract</h1>
 {% endif %} 
 <hr />
 <div class="row">
   <div class="col-md-4 offset-md-4 border rounded-1">
     <form 
-      action="/home/employers/{{ employer_id }}" 
+      action="/home/employments/contract/{{ contract_id }}" 
       method="POST"
     >
       <div class="form-group">
@@ -43,9 +43,9 @@
       </div>
       <button type="submit" class="btn btn-primary">Submit</button>
     </form>
-    {% if employer_id %}
+    {% if contract_id %}
     <form
-      action="/home/employers/{{ employer_id }}/delete"
+      action="/home/employments/contract/{{ contract_id }}/delete"
       method="POST"
     >
       <button type="submit" class="btn btn-danger">Delete</button>

@@ -1,4 +1,5 @@
-{% extends 'base.html' %} {% block content %}
+{% extends 'base.html' %} 
+{% block content %}
 <h1 style="text-align: center">Welcome {{ request.state.sub }} 😎</h1>
 <hr />
 <div class="row">
@@ -6,11 +7,8 @@
     <p>Options below to get started:</p>
     <ul>
       <li><a href="/home/forecast">Forecast expenditures</a></li>
-      <li>
-        <a href="/home/expenditures?sort=starting&direction=ascending"
-          >View expenditures</a
-        >
-      </li>
+      <li><a href="/home/expenditures?sort=starting&direction=ascending">View expenditures</a></li>
+      <li><a href="/home/employments?sort=name&direction=ascending">View employments</a></li>
       <li>Manage expenditures</li>
       <ul>
         <li><a href="/home/expenditures/daily">daily</a></li>
@@ -20,9 +18,9 @@
       </ul>
       <li>Manage shift work</li>
       <ul>
-        <li><a href="/home/employers">employers</a></li>
-        <li><a href="/home/employers/shift">shifts</a></li>
-        <li><a href="/home/employers/adjustment">adjustments</a></li>
+        <li><a href="/home/employments/contract">contract</a></li>
+        <li><a href="/home/employments/shift-template">shift template</a></li>
+        <li><a href="/home/employments/adjustments">hourly adjustments</a></li>
       </ul>
     </ul>
   </div>
