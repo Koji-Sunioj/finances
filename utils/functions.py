@@ -221,8 +221,7 @@ def breadcrumbs(url):
             for crumb in uri.split("/") if len(crumb) > 0]
 
     breadcrumbs = []
-    with_query = {"expenditures": "?sort=starting&direction=ascending",
-                  "employments": "?sort=name&direction=ascending"}
+    with_query = {"expenditures": "?sort=starting&direction=ascending"}
 
     for breadcrumb in uris:
         full_url = uri[0: uri.index(breadcrumb) + len(breadcrumb)]

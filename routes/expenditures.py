@@ -291,7 +291,6 @@ async def create_weekly_expenditure(request: Request):
     target_week = week_one + timedelta(days=(week - 1) * 7)
     invalid_params = [year < datetime.date.today().year, year > 2030]
 
-
     if (target_week + timedelta(days=3)).year != year or any(invalid_params):
         raise HTTPException(
             status_code=400,
