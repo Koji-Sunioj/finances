@@ -7,12 +7,15 @@
 {% else %}
   <h1 style="text-align: center">Submit One-time expenditure</h1>
 {% endif %} 
-{% set expenditure_types = ["expense","deposit"] %}
+{% set form_action = "/home/expenditures/one-off"%}
+{% if expenditure_id %}
+  {% set form_action = "/home/expenditures/{}/one-off/".format(expenditure_id) %}
+{% endif %}
 <hr />
 <div class="row">
   <div class="col-md-4 offset-md-4 border rounded-1">
     <form
-      action="/home/expenditures/one-off/{{ expenditure_id }}"
+      action="{{ form_action }}"
       method="POST"
     >
       <div class="form-group">

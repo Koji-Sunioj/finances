@@ -14,7 +14,7 @@
 {% if expenditures %} 
 {% set navigation = {'ascending':'descending','descending':'ascending'} %} 
 {% set nextquery = "/home/expenditures/?sort=%s&direction=" % (sort,) + navigation[direction] %}
-{% set headers =['starting','ending','name','frequency','value','days','modified'] %} 
+{% set headers =['starting','ending','name','type','value','days','modified'] %} 
 {% set direction_icon = {'ascending':'\U0001F446','descending':'\U0001F447'} %}
 <div class="row">
   <table class="table">
@@ -44,18 +44,21 @@
     <tbody>
       {% for expenditure in expenditures %}
       <tr>
-        <td>{{ expenditure.starting }}</td>
+        <td>
+          {% if expenditure.starting %}
+            {{ expenditure.starting }}
+          {% endif %}
         <td>
           {% if expenditure.ending %}
             {{ expenditure.ending }}
           {% endif %}
         </td>
         <td>
-          <a href="/home/expenditures/{{ expenditure.frequency }}/{{ expenditure.expenditure_id }}">
+          <a href="/home/expenditures/{{ expenditure.expenditure_id }}/{{ expenditure.type }}">
             {{ expenditure.name }}</a
           >
         </td>
-        <td>{{ expenditure.frequency }}</td>
+        <td>{{ expenditure.type }}</td>
         {{ macros.colored_td(expenditure.value) }}
         <td>
           {% if expenditure.days %}

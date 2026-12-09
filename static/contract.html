@@ -1,17 +1,21 @@
 {% extends 'base.html' %} 
 {% block content %}
-{% if contract_id %}
+{% if expenditure_id %}
   <h1 style="text-align: center">
-    Edit Contract {{ contract_id }}
+    Edit Contract {{ expenditure_id }}
   </h1>
 {% else %}
   <h1 style="text-align: center">Submit Contract</h1>
-{% endif %} 
+{% endif %}
+{% set form_action = "/home/expenditures/contract"%}
+{% if expenditure_id %}
+  {% set form_action = "/home/expenditures/{}/contract/".format(expenditure_id) %}
+{% endif %}   
 <hr />
 <div class="row">
   <div class="col-md-4 offset-md-4 border rounded-1">
     <form 
-      action="/home/employments/contract/{{ contract_id }}" 
+      action="{{ form_action }}" 
       method="POST"
     >
       <div class="form-group">
@@ -27,29 +31,29 @@
         />
       </div>
       <div class="form-group">
-        <label for="hourly">hourly wage:</label>
+        <label for="value">hourly wage:</label>
         <input
           type="number"
-          id="hourly"
+          id="value"
           class="form-control"
-          name="hourly"
+          name="value"
           placeholder="9.38"
           step="0.01"
           min="0"
           max="10000"
-          value="{{ hourly }}"
+          value="{{ value }}"
           required
         />
       </div>
       <button type="submit" class="btn btn-primary">Submit</button>
     </form>
-    {% if contract_id %}
-    <form
-      action="/home/employments/contract/{{ contract_id }}/delete"
-      method="POST"
-    >
-      <button type="submit" class="btn btn-danger">Delete</button>
-    </form>
+    {% if expenditure_id %}
+      <form
+        action="/home/expenditures/{{ expenditure_id }}/delete"
+        method="POST"
+      >
+        <button type="submit" class="btn btn-danger">Delete</button>
+      </form>
     {% endif %}
   </div>
 </div>

@@ -28,11 +28,9 @@ cursor = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
 async def validate_dates(request: Request):
     payload = await request.form()
-    uri_pattern = re.search(
-        r"(?<=http:\/\/localhost:8000).+[daily|weekly|monthly]", str(request.url))
 
-    match uri_pattern.group():
-        case "/home/expenditures/daily":
+    match str(request.url).split("/")[-1]:
+        case "daily":
             has_end = len(payload["end_date"]) > 0
             if has_end and datetime.strptime(payload["start_date"], "%Y-%m-%d").date() >= datetime.strptime(payload["end_date"], "%Y-%m-%d").date():
                 raise HTTPException(
@@ -41,24 +39,21 @@ async def validate_dates(request: Request):
                         payload["end_date"], payload["start_date"])
                 )
 
-        case "/home/expenditures/weekly":
+        case "weekly":
             week = int(payload["start_week"])
             year = int(payload["start_year"])
 
-            begin_of_year = date(year, 1, 1)
-
-            week_one = begin_of_year - timedelta(days=begin_of_year.weekday())
-            target_week = week_one + timedelta(days=(week - 1) * 7)
+            target_week = week_to_date(week, year)
             invalid_params = [year < date.today().year, year > 2030]
 
-            if (target_week + timedelta(days=3)).year != year or any(invalid_params):
+            if target_week.year != year or any(invalid_params):
                 raise HTTPException(
                     status_code=400,
                     detail="week %s with year %s is not a valid combination" % (
                         week, year),
                 )
 
-        case "/home/expenditures/monthly":
+        case "monthly":
             month = int(payload["start_month"])
             year = int(payload["start_year"])
 
@@ -171,16 +166,16 @@ def tx(function):
     return transaction
 
 
-def insert_expenditure(payload, user_id, frequency):
+def insert_expenditure(payload, user_id, type):
     insert_expenditure = (
-        "insert into expenditures (user_id,name,value,frequency) values (%s,%s,%s,%s) \
+        "insert into expenditures (user_id,name,value,type) values (%s,%s,%s,%s) \
         returning expenditure_id, name;"
     )
     execute_args = (
         user_id,
         payload["name"],
         payload["value"],
-        frequency,
+        type,
     )
 
     cursor.execute(insert_expenditure, execute_args)

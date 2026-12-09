@@ -6,13 +6,16 @@
   </h1>
 {% else %}
   <h1 style="text-align: center">Submit Weekly expenditure</h1>
+{% endif %}
+{% set form_action = "/home/expenditures/weekly"%}
+{% if expenditure_id %}
+  {% set form_action = "/home/expenditures/{}/weekly/".format(expenditure_id) %}
 {% endif %} 
-{% set expenditure_types = ["expense","deposit"] %}
 <hr />
 <div class="row">
   <div class="col-md-4 offset-md-4 border rounded-1">
     <form 
-      action="/home/expenditures/weekly/{{ expenditure_id }}" 
+      action="{{ form_action }}" 
       method="POST"
     >
       <div class="form-group">

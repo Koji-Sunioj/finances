@@ -43,7 +43,7 @@ async def get_forecast(request: Request, start_date: str = None, end_date: str =
             
         bill_days = []
 
-        select_one_offs = "select expenditures.expenditure_id,name,value::float,frequency,occur_date from one_offs \
+        select_one_offs = "select expenditures.expenditure_id,name,value::float,type,occur_date from one_offs \
             join expenditures on one_offs.expenditure_id = expenditures.expenditure_id where user_id = %s;"
         cursor.execute(select_one_offs, (request.state.user_id,))
         one_offs = cursor.fetchall()
@@ -56,7 +56,7 @@ async def get_forecast(request: Request, start_date: str = None, end_date: str =
                                   "name": one_off["name"],
                                   "date": one_off["occur_date"]})
 
-        select_dailys = "select expenditures.expenditure_id,name,value::float,frequency,start_date,end_date from dailys \
+        select_dailys = "select expenditures.expenditure_id,name,value::float,type,start_date,end_date from dailys \
             join expenditures on expenditures.expenditure_id = dailys.expenditure_id where user_id = %s;"
         cursor.execute(select_dailys, (request.state.user_id,))
         dailys = cursor.fetchall()

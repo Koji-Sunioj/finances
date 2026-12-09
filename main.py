@@ -3,7 +3,6 @@ from starlette.exceptions import HTTPException
 from fastapi import FastAPI, Request, APIRouter, Depends
 from fastapi.responses import HTMLResponse, RedirectResponse
 from routes.expenditures import expenditures
-from routes.employments import employments
 from routes.forecast import forecast
 
 from templates import templates
@@ -14,7 +13,6 @@ from passlib.context import CryptContext
 app = FastAPI()
 root = APIRouter()
 
-root.include_router(employments)
 root.include_router(expenditures)
 root.include_router(forecast)
 app.include_router(root)
@@ -28,21 +26,22 @@ pwd_context = CryptContext(schemes="sha256_crypt")
 async def http_exception_handler(request, exc):
     if exc.status_code == 403:
         return templates.TemplateResponse(
-                request=request,
-                name="sign-in.html",
-                context={"error_code": 403},
-                status_code=403,
-            )
+            request=request,
+            name="sign-in.html",
+            context={"error_code": 403},
+            status_code=403,
+        )
     else:
         return templates.TemplateResponse(
             request=request,
             name="error.html",
-            context={"status_code": exc.status_code, "error_string": exc.detail},
+            context={"status_code": exc.status_code,
+                     "error_string": exc.detail},
         )
 
 
 @root.get("/", response_class=HTMLResponse)
-async def sign_in(request: Request, alert: str = None, username: str = None):
+async def sign_in(request: Request):
     return templates.TemplateResponse(request=request, name="sign-in.html")
 
 
@@ -103,4 +102,9 @@ async def authenticate(request: Request):
 @app.get("/home", response_class=HTMLResponse, dependencies=[Depends(decode_token)])
 @tx
 async def welcome(request: Request):
-    return templates.TemplateResponse(request=request, name="home.html")
+    select_employments = "select expenditure_id, name from expenditures where user_id=%s \
+        and type='contract' order by expenditure_id;"
+    cursor.execute(select_employments, (request.state.user_id,))
+    employments = cursor.fetchall()
+
+    return templates.TemplateResponse(request=request, name="home.html", context={"employments": employments})

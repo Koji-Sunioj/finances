@@ -10,7 +10,15 @@
       <ul>
         <li><a href="/home/forecast">Forecast expenses</a></li>
         <li><a href="/home/expenditures?sort=starting&direction=ascending">Expenditures</a></li>
-        <li><a href="/home/employments">Employments</a></li>
+        {% if employments|length > 0 %}
+          <li>Employments:
+            <ul>
+            {% for employment in employments %}
+              <li><a href="/home/expenditures/{{ employment.expenditure_id }}/employment">{{ employment.name }}</a></li>
+            {% endfor %}
+            </ul>
+          </li>
+        {% endif %}
       </ul>
       <li>Manage expenditures</li>
       <ul>
@@ -18,12 +26,11 @@
         <li><a href="/home/expenditures/weekly">weekly</a></li>
         <li><a href="/home/expenditures/monthly">monthly</a></li>
         <li><a href="/home/expenditures/one-off">one off occurrences</a></li>
-      </ul>
-      <li>Manage shift work</li>
-      <ul>
-        <li><a href="/home/employments/contract">contract</a></li>
-        <li><a href="/home/employments/shift-template">shift template</a></li>
-        <li><a href="/home/employments/adjustment">hourly adjustments</a></li>
+        <li><a href="/home/expenditures/contract">shift work contract</a></li>
+        <ul>
+          <li><a href="/home/expenditures/contract/shift-template">shift template</a></li>
+          <li><a href="/home/expenditures/contract/adjustment">hourly adjustments</a></li>
+        </ul>
       </ul>
     </ul>
   </div>
