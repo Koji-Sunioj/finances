@@ -16,3 +16,6 @@ form {
 	margin-bottom: 7px !important;
 }
 
+td, th {
+	text-align: center !important;
+}

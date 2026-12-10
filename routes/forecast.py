@@ -1,6 +1,12 @@
+import math
+import datetime
+from pprint import pprint
+from datetime import timedelta, date, datetime
+
 from fastapi import Request, Depends, APIRouter
 from starlette.exceptions import HTTPException
-from templates import templates
+
+from utils.templates import templates
 from utils.functions import (
     decode_token,
     tx,
@@ -14,10 +20,6 @@ from utils.functions import (
     group_by_date_type
 )
 
-import math
-import datetime
-from pprint import pprint
-from datetime import timedelta, date, datetime
 
 forecast = APIRouter(
     prefix="/home/forecast", dependencies=[Depends(decode_token)]
@@ -36,11 +38,11 @@ async def get_forecast(request: Request, start_date: str = None, end_date: str =
 
         if start_bill >= end_bill:
             raise HTTPException(
-                    status_code=400,
-                    detail="end date %s must be greater than start date %s" % (
-                        end_date, start_date)
-                )
-            
+                status_code=400,
+                detail="end date %s must be greater than start date %s" % (
+                    end_date, start_date)
+            )
+
         bill_days = []
 
         select_one_offs = "select expenditures.expenditure_id,name,value::float,type,occur_date from one_offs \

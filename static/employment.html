@@ -1,0 +1,84 @@
+{% extends 'base.html' %} 
+{% block content %}
+{% import 'macros.html' as macros %}
+<h1 style="text-align: center">Employment details for {{ employment.name }}</h1>
+<hr />
+<div class="row" style="padding-bottom: 20px;">
+  <div class="col-md-4 offset-md-4 border rounded-1">
+    <p><a href="/home/expenditures/{{ employment.expenditure_id }}/contract">Details:</a></p>
+    <ul>
+      <li>hourly rate: {{ employment.value }}</li>
+      <li>last modified: {{ employment.modified }}</li>
+    </ul>
+  </div>
+</div>
+{% if message %}
+<div class="row">
+  <div class="col">
+    <div class="alert alert-success" role="alert">
+      <p>{{ message }}</p>
+    </div>
+  </div>
+</div>
+{% endif %} 
+{% if shift_templates %}
+{% set headers =['name','start','end'] %}
+<div class="row" style="border-top: 10px solid rgb(241, 208, 186);padding-bottom: 20px; padding-top: 10px;">
+  <h2 style="text-align: center">Shift Templates</h2>
+  <hr />
+  <table class="table">
+    <thead>
+      <tr>
+        {% for header in headers %}
+          <th scope="col">
+            {{header}}
+          </th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for shift_template in shift_templates %}
+      <tr>
+        <td>
+          <a href="/home/expenditures/contract/shift-template/{{ shift_template.shift_template_id}}/">{{ shift_template.name }}</a>
+        </td>
+        <td>{{ shift_template.start_time }}</td>
+        <td>{{ shift_template.end_time }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% if adjustments %}
+{% set headers =['name','value','start','end'] %}
+<div class="row" style="border-top: 10px solid rgb(241, 208, 186); padding-top: 10px;">
+  <h2 style="text-align: center">Hourly Adjustments</h2>
+  <hr />
+  <table class="table">
+    <thead>
+      <tr>
+        {% for header in headers %}
+          <th scope="col">
+            {{header}}
+          </th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for adjustment in adjustments %}
+      <tr>
+        <td>
+          <a href="/home/expenditures/contract/adjustment/{{ adjustment.adjustment_id }}/">{{ adjustment.name }}</a>
+        </td>
+        <td>{{ adjustment.value }}</td>
+        <td>{{ adjustment.start_time }}</td>
+        <td>{{ adjustment.end_time }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% endblock %}

@@ -9,6 +9,8 @@ import matplotlib.pyplot as plt
 from jose import jwt
 from functools import wraps
 from traceback import format_exc
+from typing import List, Callable
+from psycopg2.extras import RealDictCursor
 from fastapi import Request, HTTPException
 from datetime import datetime, timedelta, timezone, date
 
@@ -26,7 +28,7 @@ conn = psycopg2.connect(
 cursor = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
 
-async def validate_dates(request: Request):
+async def validate_dates(request: Request) -> None:
     payload = await request.form()
 
     match str(request.url).split("/")[-1]:
@@ -72,12 +74,12 @@ async def validate_dates(request: Request):
                 )
 
 
-def date_list(start_date, end_date):
+def date_list(start_date: date, end_date: date) -> List[date]:
     date_diff = end_date - start_date
     return [(start_date + timedelta(days=n)) for n in range(date_diff.days + 1)]
 
 # autopep8: off
-def group_by_date_type(type: str, bill_days: list, dates: list):
+def group_by_date_type(type: str, bill_days: list, dates: list) -> List[dict]:
     same_date, increment_existing, indexes, group = None, None, None, None
 
     match type:
@@ -121,7 +123,7 @@ def group_by_date_type(type: str, bill_days: list, dates: list):
 # autopep8: on
 
 
-def week_days():
+def week_days() -> List[dict]:
     return [
         {"name": "Monday", "value": 0, "selected": False},
         {"name": "Tuesday", "value": 1, "selected": False},
@@ -133,13 +135,13 @@ def week_days():
     ]
 
 
-def month_days():
+def month_days() -> List[dict]:
     return [{"value": n, "selected": False} for n in range(1, 32)]
 
 
-def tx(function):
+def tx(function: Callable):
     @wraps(function)
-    async def transaction(*args, **kwargs):
+    async def transaction(*args, **kwargs) -> Callable:
         try:
             executed = await function(*args, **kwargs)
             conn.commit()
@@ -166,7 +168,7 @@ def tx(function):
     return transaction
 
 
-def insert_expenditure(payload, user_id, type):
+def insert_expenditure(payload: dict, user_id: int, type: str) -> RealDictCursor:
     insert_expenditure = (
         "insert into expenditures (user_id,name,value,type) values (%s,%s,%s,%s) \
         returning expenditure_id, name;"
@@ -182,7 +184,7 @@ def insert_expenditure(payload, user_id, type):
     return cursor.fetchone()
 
 
-def update_expenditure(payload, user_id, expenditure_id):
+def update_expenditure(payload: dict, user_id: int, expenditure_id: int) -> RealDictCursor:
     update_expenditure = (
         "update expenditures set modified=%s,name=%s,value=%s where user_id=%s and expenditure_id=%s \
         returning expenditure_id, name;"
@@ -200,7 +202,14 @@ def update_expenditure(payload, user_id, expenditure_id):
     return cursor.fetchone()
 
 
-def delete_expenditure(user_id, expenditure_id):
+def get_employment_contracts(user_id: int) -> List[RealDictCursor]:
+    select_contracts = "select expenditure_id, name from expenditures where type='contract' and \
+        user_id=%s order by expenditure_id asc;"
+    cursor.execute(select_contracts, (user_id,))
+    return cursor.fetchall()
+
+
+def delete_expenditure(user_id: int, expenditure_id: int) -> RealDictCursor:
     delete_expenditure = (
         "delete from expenditures where user_id = %s and expenditure_id = %s \
         returning expenditure_id, name"
@@ -209,7 +218,7 @@ def delete_expenditure(user_id, expenditure_id):
     return cursor.fetchone()
 
 
-def breadcrumbs(url):
+def breadcrumbs(url: str) -> List[dict]:
     uri_pattern = re.search(r"(?<=http:\/\/localhost:8000).+", url)
     uri = uri_pattern.group(0)
     uris = [re.sub(r"\?.+", "", crumb)
@@ -224,12 +233,14 @@ def breadcrumbs(url):
         if breadcrumb in with_query:
             full_url += with_query[breadcrumb]
 
-        breadcrumbs.append({"url": full_url, "name": breadcrumb})
+        name = int(breadcrumb) if re.match(r"\d.*",breadcrumb) else breadcrumb
+
+        breadcrumbs.append({"url": full_url, "name": name})
 
     return breadcrumbs
 
 
-def bar_chart_image(bill_days):
+def bar_chart_image(bill_days: List[dict]) -> str:
     expenditure_names = list({bill["name"] for bill in bill_days})
     expenditures = [
         {"name": expenditure, "value": 0} for expenditure in expenditure_names.copy()
@@ -266,7 +277,7 @@ def bar_chart_image(bill_days):
     return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
 
-def balance_line(bill_days, dates, balance):
+def balance_line(bill_days: List[dict], dates: List[date], balance: float) -> str:
     log_days = [{"date": date, "value": 0} for date in dates]
 
     for n, log_day in enumerate(log_days):
@@ -297,7 +308,7 @@ def balance_line(bill_days, dates, balance):
     return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
 
-def pie_chart_image(expenditures, title):
+def pie_chart_image(expenditures: List[dict], title: str) -> str:
     ax = plt.subplots()[1]
     ax.pie(
         [abs(expenditure["value"]) for expenditure in expenditures],
@@ -314,7 +325,7 @@ def pie_chart_image(expenditures, title):
     return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
 
-def pie_chart_groupings(bill_days, expenditure_names):
+def pie_chart_groupings(bill_days: List[dict], expenditure_names: List[str]) -> List[dict]:
     expenditures = [
         {"name": expense, "value": 0} for expense in expenditure_names.copy()
     ]
@@ -354,7 +365,7 @@ def pie_chart_groupings(bill_days, expenditure_names):
     return expenditures
 
 
-def decode_token(request: Request):
+def decode_token(request: Request) -> None:
     try:
         token_pattern = re.search(
             r"token=(.+?)(?=;|$)", request.headers["cookie"])
@@ -367,7 +378,7 @@ def decode_token(request: Request):
         raise HTTPException(status_code=403)
 
 
-def create_token(username, user_id):
+def create_token(username: str, user_id: int) -> str:
     now = datetime.now(timezone.utc)
     expires = now + timedelta(minutes=180)
 
@@ -384,7 +395,7 @@ def create_token(username, user_id):
     return token_string
 
 
-def week_to_date(week, year):
+def week_to_date(week: int, year: int):
     begin_of_year = date(year, 1, 1)
     week_one = begin_of_year - timedelta(days=begin_of_year.weekday())
 

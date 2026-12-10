@@ -1,7 +1,9 @@
+from pprint import pprint
+
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi import Request, Depends, APIRouter, HTTPException
 
-from templates import templates
+from utils.templates import templates
 from utils.functions import (
     decode_token,
     insert_expenditure,
@@ -14,7 +16,6 @@ from utils.functions import (
     validate_dates
 )
 
-from pprint import pprint
 
 expenditures = APIRouter(
     prefix="/home/expenditures", dependencies=[Depends(decode_token)]
@@ -49,7 +50,7 @@ async def get_expenditures(
     sort_by = "order by %s %s" % (sort, direction_pointers[direction])
 
     select_expenditures = f"select expenditures.expenditure_id,expenditures.name, \
-        expenditures.value, expenditures.type, substring(modified::varchar,0,11) as modified, \
+        expenditures.value, expenditures.type, substring(modified::varchar,0,17) as modified, \
         coalesce(  \
             one_offs.occur_date,  \
             dailys.start_date,  \
@@ -171,7 +172,7 @@ async def get_daily_expenditure(request: Request):
 @tx
 async def daily_item(request: Request, expenditure_id: str):
     select_daily = (
-        "select expenditures.expenditure_id,modified,name,value,start_date,end_date from expenditures \
+        "select expenditures.expenditure_id,name,value,start_date,end_date from expenditures \
             join dailys on dailys.expenditure_id = expenditures.expenditure_id where type = 'daily' and user_id = %s \
             and expenditures.expenditure_id = %s;"
     )
@@ -427,7 +428,7 @@ async def created_monthly_expenditure(request: Request):
     )
 
 
-@expenditures.post("/{expenditure_id}/monthly/", response_class=HTMLResponse, dependencies=[Depends(validate_dates)])
+@expenditures.post("/{expenditure_id}/monthly", response_class=HTMLResponse, dependencies=[Depends(validate_dates)])
 @tx
 async def update_monthly_item(request: Request, expenditure_id: int):
     payload = await request.form()
@@ -537,242 +538,28 @@ async def update_contract(request: Request, expenditure_id: int):
     )
 
 
-@expenditures.get("/contract/shift-template", response_class=HTMLResponse)
+@expenditures.get("/{expenditure_id}/employment", response_class=HTMLResponse)
 @tx
-async def get_shift_template(request: Request):
-    select_contracts = "select expenditure_id, name from expenditures where type='contract' and \
-        user_id=%s order by expenditure_id asc;"
-    cursor.execute(select_contracts, (request.state.user_id,))
-    contracts = cursor.fetchall()
+async def get_employment(request: Request, expenditure_id: int):
+    select_employment = "select expenditure_id,name,value,substring(modified::varchar,0,17) as modified \
+        from expenditures where type='contract' and user_id=%s and expenditure_id=%s;"
+    cursor.execute(select_employment,(request.state.user_id,expenditure_id))
+    employment = cursor.fetchone()
+
+    select_shift_templates = "select shift_template_id, shift_templates.name, start_time, end_time \
+        from shift_templates join expenditures on expenditures.expenditure_id = shift_templates.expenditure_id \
+        where expenditures.user_id=%s and shift_templates.expenditure_id=%s order by shift_templates.expenditure_id;"
+    cursor.execute(select_shift_templates, (request.state.user_id,expenditure_id))
+    shift_templates = cursor.fetchall()
+
+    select_adjustments = "select adjustment_id, adjustments.name, adjustments.value, start_time, end_time \
+        from adjustments join expenditures on expenditures.expenditure_id = adjustments.expenditure_id \
+        where expenditures.user_id=%s and adjustments.expenditure_id=%s order by adjustments.expenditure_id;"
+    cursor.execute(select_adjustments, (request.state.user_id,expenditure_id))
+    adjustments = cursor.fetchall()
 
     return templates.TemplateResponse(
-        request=request, name="shift-template.html", context={"contracts": contracts}
-    )
-
-
-@expenditures.post("/contract/shift-template", response_class=HTMLResponse)
-@tx
-async def create_shift_template(request: Request):
-    payload = await request.form()
-    insert_shift_template = "insert into shift_templates(expenditure_id,name,start_time,end_time) \
-        values (%s,%s,%s,%s) returning shift_template_id;"
-    cursor.execute(
-        insert_shift_template,
-        (
-            payload["expenditure_id"],
-            payload["name"],
-            payload["start_time"],
-            payload["end_time"],
-        ),
-    )
-    shift_template_id = cursor.fetchone()["shift_template_id"]
-
-    message = "shift template %s: %s created" % (
-        shift_template_id,
-        payload["name"],
-    )
-
-    return RedirectResponse(
-        "/home/expenditures?message=%s" % message,
-        status_code=303,
-    )
-
-
-@expenditures.get("/contract/shift-template/{shift_template_id}", response_class=HTMLResponse)
-@tx
-async def get_shift_template_tiem(request: Request, shift_template_id: int):
-    select_contracts = "select expenditure_id, name from expenditures where type='contract' and \
-        user_id=%s order by expenditure_id asc;"
-    cursor.execute(select_contracts, (request.state.user_id,))
-    contracts = cursor.fetchall()
-
-    select_contract = "select shift_template_id, shift_templates.expenditure_id, shift_templates.name, \
-        start_time,end_time from shift_templates join expenditures on expenditures.expenditure_id = shift_templates.expenditure_id  \
-        where shift_template_id=%s and user_id=%s;"
-    cursor.execute(select_contract, (shift_template_id, request.state.user_id))
-    shift_template = cursor.fetchone()
-
-    shift_template["contracts"] = contracts
-
-    return templates.TemplateResponse(
-        request=request, name="shift-template.html",
-        context=shift_template
-    )
-
-
-@expenditures.post("/contract/shift-template/{shift_template_id}", response_class=HTMLResponse)
-@tx
-async def update_shift_template(request: Request, shift_template_id: int):
-    payload = await request.form()
-    update_shift_template = (
-        "update shift_templates set expenditure_id=%s,name=%s,start_time=%s,end_time=%s \
-            from expenditures where expenditures.expenditure_id = shift_templates.expenditure_id and shift_template_id=%s and user_id=%s;"
-    )
-    cursor.execute(
-        update_shift_template,
-        (
-            payload["expenditure_id"],
-            payload["name"],
-            payload["start_time"],
-            payload["end_time"],
-            shift_template_id,
-            request.state.user_id
-        )
-    )
-
-    message = "shift template %s: %s updated" % (
-        shift_template_id,
-        payload["name"],
-    )
-
-    return RedirectResponse(
-        "/home/expenditures?message=%s" % message,
-        status_code=303,
-    )
-
-
-@expenditures.post("/contract/shift-template/{shift_template_id}/delete", response_class=HTMLResponse)
-@tx
-async def delete_contract(request: Request, shift_template_id: int):
-    delete_shift_template = "delete from shift_templates using expenditures where expenditures.expenditure_id = shift_templates.expenditure_id \
-        and shift_template_id=%s and user_id=%s returning shift_templates.name;"
-    cursor.execute(delete_shift_template,
-                   (shift_template_id, request.state.user_id))
-    name = cursor.fetchone()["name"]
-    message = "shift template %s: %s deleted" % (
-        shift_template_id,
-        name,
-    )
-    return RedirectResponse(
-        "/home/expenditures?message=%s" % message,
-        status_code=303,
-    )
-
-
-@expenditures.get("/contract/adjustment", response_class=HTMLResponse)
-@tx
-async def get_adjustment(request: Request):
-    select_contracts = "select expenditure_id, name from expenditures where type='contract' and \
-        user_id=%s order by expenditure_id asc;"
-    cursor.execute(select_contracts, (request.state.user_id,))
-    contracts = cursor.fetchall()
-
-    return templates.TemplateResponse(
-        request=request, name="adjustment.html", context={"contracts": contracts, "week_days": week_days()}
-    )
-
-
-@expenditures.post("/contract/adjustment", response_class=HTMLResponse)
-@tx
-async def create_adjustment(request: Request):
-    payload = await request.form()
-    insert_shift_template = "insert into adjustments(expenditure_id,name,value,start_time,end_time) \
-        values (%s,%s,%s,%s,%s) returning adjustment_id;"
-    cursor.execute(
-        insert_shift_template,
-        (
-            payload["expenditure_id"],
-            payload["name"],
-            payload["value"],
-            payload["start_time"],
-            payload["end_time"],
-        ),
-    )
-    adjustment_id = cursor.fetchone()["adjustment_id"]
-    form_days = payload.getlist("adjustment_days")
-
-    insert_command = "insert into adjustment_days (adjustment_id,week_day) values"
-    insert_days = ",".join(["(%s,%s)" % (adjustment_id, day)
-                           for day in form_days])
-    insert_adjustment_days = "%s %s;" % (insert_command, insert_days)
-    cursor.execute(insert_adjustment_days)
-
-    message = "adjustment %s: %s created" % (
-        adjustment_id,
-        payload["name"],
-    )
-
-    return RedirectResponse(
-        "/home/expenditures?message=%s" % message,
-        status_code=303,
-    )
-
-
-@expenditures.get("/contract/adjustment/{adjustment_id}", response_class=HTMLResponse)
-@tx
-async def get_adjustment_tiem(request: Request, adjustment_id: int):
-    select_contracts = "select expenditure_id, name from expenditures where type='contract' and \
-        user_id=%s order by expenditure_id asc;"
-    cursor.execute(select_contracts, (request.state.user_id,))
-    contracts = cursor.fetchall()
-
-    select_adjustment = "select adjustments.adjustment_id, adjustments.expenditure_id, adjustments.name, \
-        adjustments.value, start_time, end_time, json_agg(week_day) as days from adjustments \
-        join expenditures on expenditures.expenditure_id = adjustments.expenditure_id \
-        join adjustment_days on adjustment_days.adjustment_id = adjustments.adjustment_id \
-        where adjustments.adjustment_id=%s and user_id=%s group by adjustments.adjustment_id;"
-
-    cursor.execute(select_adjustment, (adjustment_id, request.state.user_id))
-    adjustment = cursor.fetchone()
-
-    adjustment["contracts"] = contracts
-
-    form_week_days = week_days()
-
-    for week_day in form_week_days:
-        for expenditure_day in adjustment["days"]:
-            if expenditure_day == week_day["value"]:
-                week_day["selected"] = True
-
-    adjustment["week_days"] = form_week_days
-
-    return templates.TemplateResponse(
-        request=request, name="adjustment.html",
-        context=adjustment
-    )
-
-
-@expenditures.post("/contract/adjustment/{adjustment_id}", response_class=HTMLResponse)
-@tx
-async def update_adjustment(request: Request, adjustment_id: int):
-    payload = await request.form()
-    update_shift_template = (
-        "update adjustments set expenditure_id=%s,name=%s,value=%s,start_time=%s,end_time=%s \
-            from expenditures where expenditures.expenditure_id = adjustments.expenditure_id \
-            and adjustment_id=%s and user_id=%s;"
-    )
-    cursor.execute(
-        update_shift_template,
-        (
-            payload["expenditure_id"],
-            payload["name"],
-            payload["value"],
-            payload["start_time"],
-            payload["end_time"],
-            adjustment_id,
-            request.state.user_id
-        )
-    )
-
-    delete_weekdays = "delete from adjustment_days where adjustment_id=%s;"
-    cursor.execute(delete_weekdays, (adjustment_id,))
-
-    form_days = payload.getlist("adjustment_days")
-
-    insert_command = "insert into adjustment_days (adjustment_id,week_day) values"
-    insert_days = ",".join(["(%s,%s)" % (adjustment_id, day)
-                           for day in form_days])
-    insert_adjustment_days = "%s %s;" % (insert_command, insert_days)
-    cursor.execute(insert_adjustment_days)
-
-    message = "adjustment %s: %s updated" % (
-        adjustment_id,
-        payload["name"],
-    )
-
-    return RedirectResponse(
-        "/home/expenditures?message=%s" % message,
-        status_code=303,
+        request=request, name="employment.html", context={"employment":employment, "shift_templates":shift_templates, "adjustments": adjustments}
     )
 
 

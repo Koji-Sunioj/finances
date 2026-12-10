@@ -2,10 +2,13 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 from fastapi import FastAPI, Request, APIRouter, Depends
 from fastapi.responses import HTMLResponse, RedirectResponse
-from routes.expenditures import expenditures
-from routes.forecast import forecast
 
-from templates import templates
+from routes.forecast import forecast
+from routes.adjustment import adjustment
+from routes.expenditures import expenditures
+from routes.shift_template import shift_template
+
+from utils.templates import templates
 from utils.functions import tx, breadcrumbs, create_token, decode_token, cursor
 
 from passlib.context import CryptContext
@@ -13,6 +16,8 @@ from passlib.context import CryptContext
 app = FastAPI()
 root = APIRouter()
 
+expenditures.include_router(adjustment)
+expenditures.include_router(shift_template)
 root.include_router(expenditures)
 root.include_router(forecast)
 app.include_router(root)
